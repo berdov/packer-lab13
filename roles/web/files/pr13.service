@@ -1,0 +1,13 @@
+[Unit]
+Description=PR13 Flask application
+After=network.target
+
+[Service]
+User=www-data
+WorkingDirectory=/opt/pr13
+ExecStart=/usr/bin/gunicorn --bind 127.0.0.1:8000 app:app
+Restart=on-failure
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,164 @@
++ ansible-playbook deploy.yml
+
+PLAY [Create or reuse one local QEMU virtual machine] **************************
+
+TASK [Create writable disk backed by the Packer image] *************************
+changed: [localhost]
+
+TASK [Check image provenance] **************************************************
+ok: [localhost]
+
+TASK [Reject a disk based on a different image] ********************************
+ok: [localhost] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [Identify running guest by its disk] **************************************
+ok: [localhost]
+
+TASK [Start guest with loopback SSH and HTTP forwarding] ***********************
+changed: [localhost]
+
+PLAY [Activate baked services] *************************************************
+
+TASK [Wait for SSH and Python] *************************************************
+ok: [pr13]
+
+TASK [Enable application and proxy at boot and start them] *********************
+changed: [pr13] => (item=pr13)
+changed: [pr13] => (item=nginx)
+
+TASK [Verify the guest HTTP port] **********************************************
+ok: [pr13]
+
+TASK [ansible.builtin.debug] ***************************************************
+ok: [pr13] => {
+    "msg": "HTTP 200 via nginx/1.24.0 (Ubuntu) — {'group': 'PADII', 'image': 'pr13-web-v1', 'status': 'ok', 'student': 'Igor Berdov'}"
+}
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=5    changed=2    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+pr13                       : ok=4    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
++ qemu-img info --force-share .local/pr13.qcow2
+image: .local/pr13.qcow2
+file format: qcow2
+virtual size: 8 GiB (8589934592 bytes)
+disk size: 11.2 MiB
+cluster_size: 65536
+backing file: <project>/output/web.qcow2
+backing file format: qcow2
+Format specific information:
+    compat: 1.1
+    compression type: zlib
+    lazy refcounts: false
+    refcount bits: 16
+    corrupt: false
+    extended l2: false
+Child node '/file':
+    filename: .local/pr13.qcow2
+    protocol type: file
+    file length: 10.6 MiB (11141120 bytes)
+    disk size: 11.2 MiB
++ curl -fsSi http://127.0.0.1:18133/
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Date: Sat, 12 Dec 2026 10:10:01 GMT
+Content-Type: application/json
+Content-Length: 78
+Connection: keep-alive
+
+{"group":"PADII","image":"pr13-web-v1","status":"ok","student":"Igor Berdov"}
++ python guest.py .local/pr13.qcow2
+pr13-web PID=69138, disk=pr13.qcow2
++ cp .local/guest.pid ../first.pid
++ ansible-playbook verify.yml
+
+PLAY [Test restart without provisioning or manually starting services] *********
+
+TASK [Record boot ID] **********************************************************
+ok: [pr13]
+
+TASK [Reboot and wait for SSH] *************************************************
+changed: [pr13]
+
+TASK [Read new boot ID] ********************************************************
+ok: [pr13]
+
+TASK [ansible.builtin.assert] **************************************************
+ok: [pr13] => {
+    "changed": false,
+    "msg": "Boot ID changed from 174f852d-5bfc-4057-86f9-071c4cd9b8f1 to 005fe861-59c7-4142-8d85-2f226046476f"
+}
+
+TASK [Check both services are enabled] *****************************************
+ok: [pr13] => (item=pr13)
+ok: [pr13] => (item=nginx)
+
+TASK [Request page after reboot] ***********************************************
+ok: [pr13]
+
+TASK [ansible.builtin.debug] ***************************************************
+ok: [pr13] => {
+    "msg": "After reboot HTTP 200 via nginx/1.24.0 (Ubuntu) — {'group': 'PADII', 'image': 'pr13-web-v1', 'status': 'ok', 'student': 'Igor Berdov'}"
+}
+
+PLAY RECAP *********************************************************************
+pr13                       : ok=7    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
++ ansible-playbook deploy.yml
+
+PLAY [Create or reuse one local QEMU virtual machine] **************************
+
+TASK [Create writable disk backed by the Packer image] *************************
+ok: [localhost]
+
+TASK [Check image provenance] **************************************************
+ok: [localhost]
+
+TASK [Reject a disk based on a different image] ********************************
+ok: [localhost] => {
+    "changed": false,
+    "msg": "All assertions passed"
+}
+
+TASK [Identify running guest by its disk] **************************************
+ok: [localhost]
+
+TASK [Start guest with loopback SSH and HTTP forwarding] ***********************
+skipping: [localhost]
+
+PLAY [Activate baked services] *************************************************
+
+TASK [Wait for SSH and Python] *************************************************
+ok: [pr13]
+
+TASK [Enable application and proxy at boot and start them] *********************
+ok: [pr13] => (item=pr13)
+ok: [pr13] => (item=nginx)
+
+TASK [Verify the guest HTTP port] **********************************************
+ok: [pr13]
+
+TASK [ansible.builtin.debug] ***************************************************
+ok: [pr13] => {
+    "msg": "HTTP 200 via nginx/1.24.0 (Ubuntu) — {'group': 'PADII', 'image': 'pr13-web-v1', 'status': 'ok', 'student': 'Igor Berdov'}"
+}
+
+PLAY RECAP *********************************************************************
+localhost                  : ok=4    changed=0    unreachable=0    failed=0    skipped=1    rescued=0    ignored=0
+pr13                       : ok=4    changed=0    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+
++ cmp ../first.pid .local/guest.pid
++ python guest.py .local/pr13.qcow2
+pr13-web PID=69138, disk=pr13.qcow2
++ curl -fsSi http://127.0.0.1:18133/
+HTTP/1.1 200 OK
+Server: nginx/1.24.0 (Ubuntu)
+Date: Sat, 12 Dec 2026 10:10:59 GMT
+Content-Type: application/json
+Content-Length: 78
+Connection: keep-alive
+
+{"group":"PADII","image":"pr13-web-v1","status":"ok","student":"Igor Berdov"}

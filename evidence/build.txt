@@ -1,0 +1,71 @@
+$ packer init .
+Installed plugin github.com/hashicorp/ansible v1.1.3 in "~/.config/packer/plugins/github.com/hashicorp/ansible/packer-plugin-ansible_v1.1.3_x5.0_darwin_arm64"
+Installed plugin github.com/hashicorp/qemu v1.1.1 in "~/.config/packer/plugins/github.com/hashicorp/qemu/packer-plugin-qemu_v1.1.1_x5.0_darwin_arm64"
+$ packer validate .
+The configuration is valid.
+$ packer build -color=false .
+==> qemu.web: Retrieving ISO
+==> qemu.web: Trying ../base.img
+==> qemu.web: Trying ../base.img?checksum=sha256%3A50e24e1fb79e89116e939d90aa7738f7af48c442fa1bc2510131e0b39c50348e
+==> qemu.web: ../base.img?checksum=sha256%3A50e24e1fb79e89116e939d90aa7738f7af48c442fa1bc2510131e0b39c50348e => <workspace>/base.img
+==> qemu.web: Copying hard drive...
+==> qemu.web: Resizing hard drive...
+==> qemu.web: Found port for communicator (SSH, WinRM, etc): 3985.
+==> qemu.web: Using existing SSH private key
+==> qemu.web: Looking for available port between 5900 and 6000 on 127.0.0.1
+==> qemu.web: Starting VM, booting disk image
+    qemu.web: The VM will be run headless, without a GUI. If you want to
+    qemu.web: view the screen of the VM, connect via VNC without a password to
+    qemu.web: vnc://127.0.0.1:5981
+==> qemu.web: Overriding default Qemu arguments with qemuargs template option...
+    qemu.web: Not using a NetBridge -- skipping StepWaitGuestAddress
+==> qemu.web: Using SSH communicator to connect: 127.0.0.1
+==> qemu.web: Waiting for SSH to become available...
+==> qemu.web: Connected to SSH!
+==> qemu.web: Provisioning with Ansible...
+    qemu.web: Not using Proxy adapter for Ansible run:
+    qemu.web: 	Using ssh keys from Packer communicator...
+==> qemu.web: Executing Ansible: ansible-playbook -e packer_build_name="web" -e packer_builder_type=qemu -e packer_http_addr=10.0.2.2:0 --ssh-extra-args '-o IdentitiesOnly=yes' --private-key .local/build -e ansible_ssh_private_key_file=.local/build -i <temporary-inventory> <project>/prepare.yml
+    qemu.web:
+    qemu.web: PLAY [Bake the web server] *****************************************************
+    qemu.web:
+    qemu.web: TASK [Wait for cloud-init and ensure Python is installed] **********************
+    qemu.web: ok: [default]
+    qemu.web:
+    qemu.web: TASK [Resolve Ubuntu mirror on the controller for QEMU user networking] ********
+    qemu.web: changed: [default]
+    qemu.web:
+    qemu.web: TASK [web : Install runtime and web server] ************************************
+    qemu.web: changed: [default]
+    qemu.web:
+    qemu.web: TASK [web : Create application directory] **************************************
+    qemu.web: changed: [default]
+    qemu.web:
+    qemu.web: TASK [web : Install application, service and reverse proxy] ********************
+    qemu.web: changed: [default] => (item={'src': 'app.py', 'dest': '/opt/pr13/app.py'})
+    qemu.web: changed: [default] => (item={'src': 'pr13.service', 'dest': '/etc/systemd/system/pr13.service'})
+    qemu.web: changed: [default] => (item={'src': 'nginx.conf', 'dest': '/etc/nginx/sites-available/default'})
+    qemu.web:
+    qemu.web: TASK [web : Validate proxy configuration] **************************************
+    qemu.web: ok: [default]
+    qemu.web:
+    qemu.web: TASK [web : Leave activation to deploy.yml] ************************************
+    qemu.web: ok: [default] => (item=pr13)
+    qemu.web: changed: [default] => (item=nginx)
+    qemu.web:
+    qemu.web: TASK [Remove temporary mirror entry before sealing] ****************************
+    qemu.web: changed: [default]
+    qemu.web:
+    qemu.web: PLAY RECAP *********************************************************************
+    qemu.web: default                    : ok=8    changed=6    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0
+    qemu.web:
+==> qemu.web: Gracefully halting virtual machine...
+==> qemu.web: Converting hard drive...
+Build 'qemu.web' finished after 1 minute 12 seconds.
+
+==> Wait completed after 1 minute 12 seconds
+
+==> Builds finished. The artifacts of successful builds are:
+--> qemu.web: VM files in directory: output
+$ shasum -a 256 output/web.qcow2
+116f45e0a1818db579366ee3f002441861da2e7b5487320efdaf2b8501ce6068  output/web.qcow2

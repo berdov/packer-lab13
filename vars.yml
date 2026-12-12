@@ -1,0 +1,3 @@
+image_path: "{{ playbook_dir }}/output/web.qcow2"
+vm_dir: "{{ playbook_dir }}/.local"
+vm_disk: "{{ vm_dir }}/pr13.qcow2"

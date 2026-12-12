@@ -1,0 +1,32 @@
+- name: Test restart without provisioning or manually starting services
+  hosts: web
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Record boot ID
+      ansible.builtin.command: cat /proc/sys/kernel/random/boot_id
+      register: before
+      changed_when: false
+    - name: Reboot and wait for SSH
+      ansible.builtin.reboot:
+        reboot_timeout: 240
+    - name: Read new boot ID
+      ansible.builtin.command: cat /proc/sys/kernel/random/boot_id
+      register: after
+      changed_when: false
+    - ansible.builtin.assert:
+        that: before.stdout != after.stdout
+        success_msg: "Boot ID changed from {{ before.stdout }} to {{ after.stdout }}"
+    - name: Check both services are enabled
+      ansible.builtin.command: systemctl is-enabled {{ item }}
+      loop: [pr13, nginx]
+      changed_when: false
+    - name: Request page after reboot
+      ansible.builtin.uri:
+        url: http://127.0.0.1:80/
+      register: page
+      until: page.status == 200 and page.json.image == 'pr13-web-v1'
+      retries: 20
+      delay: 2
+    - ansible.builtin.debug:
+        msg: "After reboot HTTP {{ page.status }} via {{ page.server }} — {{ page.json }}"

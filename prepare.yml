@@ -1,0 +1,27 @@
+- name: Bake the web server
+  hosts: all
+  become: true
+  gather_facts: false
+  pre_tasks:
+    - name: Wait for cloud-init and ensure Python is installed
+      ansible.builtin.raw: |
+        cloud-init status --wait || test $? = 2
+        if ! command -v python3 >/dev/null; then
+          apt-get update && apt-get install -y python3
+        fi
+      changed_when: false
+    - name: Resolve Ubuntu mirror on the controller for QEMU user networking
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        line: "{{ lookup('pipe', mirror_lookup) }} ports.ubuntu.com # pr13-build"
+      vars:
+        mirror_lookup: >-
+          python3 -c 'import socket; print(socket.gethostbyname("ports.ubuntu.com"))'
+  roles:
+    - web
+  post_tasks:
+    - name: Remove temporary mirror entry before sealing
+      ansible.builtin.lineinfile:
+        path: /etc/hosts
+        regexp: ' # pr13-build$'
+        state: absent

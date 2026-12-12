@@ -1,0 +1,7 @@
+- name: Shut down only the lab guest
+  hosts: web
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Schedule poweroff
+      ansible.builtin.command: systemd-run --on-active=2s systemctl poweroff

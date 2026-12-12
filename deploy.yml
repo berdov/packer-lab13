@@ -1,0 +1,81 @@
+- name: Create or reuse one local QEMU virtual machine
+  hosts: controller
+  gather_facts: false
+  vars_files: [vars.yml]
+  tasks:
+    - name: Create writable disk backed by the Packer image
+      ansible.builtin.command:
+        argv: [qemu-img, create, -f, qcow2, -F, qcow2, -b, "{{ image_path }}", "{{ vm_disk }}"]
+        creates: "{{ vm_disk }}"
+
+    - name: Check image provenance
+      ansible.builtin.command: qemu-img info --output=json --force-share {{ vm_disk | quote }}
+      register: disk
+      changed_when: false
+
+    - name: Reject a disk based on a different image
+      ansible.builtin.assert:
+        that: "(disk.stdout | from_json)['full-backing-filename'] == image_path"
+
+    - name: Identify running guest by its disk
+      ansible.builtin.command:
+        argv: ["{{ ansible_playbook_python }}", "{{ playbook_dir }}/guest.py", "{{ vm_disk }}"]
+      register: guest
+      failed_when: guest.rc not in [0, 1]
+      changed_when: false
+
+    - name: Start guest with loopback SSH and HTTP forwarding
+      ansible.builtin.command:
+        argv:
+          - qemu-system-aarch64
+          - -name
+          - pr13-web
+          - -machine
+          - virt,accel=hvf
+          - -cpu
+          - host
+          - -smp
+          - '2'
+          - -m
+          - '2048'
+          - -bios
+          - /opt/homebrew/share/qemu/edk2-aarch64-code.fd
+          - -drive
+          - "file={{ vm_disk }},format=qcow2,if=virtio"
+          - -drive
+          - "file={{ vm_dir }}/run.iso,format=raw,if=virtio,readonly=on"
+          - -nic
+          - user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:22133-:22,hostfwd=tcp:127.0.0.1:18133-:80
+          - -display
+          - none
+          - -serial
+          - "file:{{ vm_dir }}/run-console.log"
+          - -pidfile
+          - "{{ vm_dir }}/guest.pid"
+          - -daemonize
+      when: guest.rc == 1
+
+- name: Activate baked services
+  hosts: web
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Wait for SSH and Python
+      ansible.builtin.wait_for_connection:
+        timeout: 240
+    - name: Enable application and proxy at boot and start them
+      ansible.builtin.systemd_service:
+        name: "{{ item }}"
+        state: started
+        enabled: true
+      loop: [pr13, nginx]
+    - name: Verify the guest HTTP port
+      ansible.builtin.uri:
+        url: http://127.0.0.1:80/
+        status_code: 200
+      register: page
+      until: page.status == 200 and page.json.image == 'pr13-web-v1'
+      retries: 15
+      delay: 2
+    - ansible.builtin.debug:
+        msg: "HTTP {{ page.status }} via {{ page.server }} — {{ page.json }}"
